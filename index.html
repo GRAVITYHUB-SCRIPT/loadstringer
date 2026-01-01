@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Loadstring Generator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            background-color: #0f172a;
+            color: #f8fafc;
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+        }
+        .glass-panel {
+            background: rgba(30, 41, 59, 0.7);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .code-output {
+            background-color: #020617;
+            border: 1px solid #334155;
+            font-family: 'Fira Code', 'Courier New', Courier, monospace;
+        }
+        .copy-button:active {
+            transform: scale(0.95);
+        }
+        .toast {
+            transition: transform 0.3s ease, opacity 0.3s ease;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center p-4">
+
+    <div class="max-w-2xl w-full space-y-8">
+        <!-- Header -->
+        <div class="text-center">
+            <h1 class="text-4xl font-extrabold tracking-tight text-white mb-2">
+                <span class="text-blue-500">Loadstring</span> Generator
+            </h1>
+            <p class="text-slate-400">Convert raw script URLs into execution strings instantly.</p>
+        </div>
+
+        <!-- Main Card -->
+        <div class="glass-panel p-8 rounded-2xl shadow-2xl">
+            <div class="space-y-6">
+                <!-- Input Section -->
+                <div>
+                    <label for="url-input" class="block text-sm font-medium text-slate-300 mb-2">Paste Raw URL (Pastebin, GitHub, etc.)</label>
+                    <div class="relative">
+                        <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                            <i class="fas fa-link text-slate-500"></i>
+                        </div>
+                        <input 
+                            type="text" 
+                            id="url-input" 
+                            placeholder="https://raw.githubusercontent.com/..." 
+                            class="block w-full pl-10 pr-3 py-4 bg-slate-900 border border-slate-700 rounded-xl text-slate-200 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all"
+                        >
+                    </div>
+                </div>
+
+                <!-- Action Button -->
+                <button 
+                    onclick="generateLoadstring()" 
+                    class="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold py-4 rounded-xl shadow-lg transition-all duration-200 flex items-center justify-center gap-2 group"
+                >
+                    <span>Generate Loadstring</span>
+                    <i class="fas fa-bolt group-hover:animate-pulse"></i>
+                </button>
+
+                <!-- Output Section -->
+                <div id="result-container" class="hidden animate-in fade-in duration-500">
+                    <label class="block text-sm font-medium text-slate-300 mb-2">Result</label>
+                    <div class="relative">
+                        <pre id="output-text" class="code-output p-4 rounded-xl text-blue-400 overflow-x-auto whitespace-pre-wrap break-all min-h-[80px]"></pre>
+                        <button 
+                            onclick="copyToClipboard()" 
+                            class="copy-button absolute top-3 right-3 bg-slate-800 hover:bg-slate-700 text-slate-300 p-2 rounded-lg transition-all flex items-center gap-2 text-xs border border-slate-600"
+                        >
+                            <i class="fas fa-copy"></i>
+                            <span>Copy</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tips Footer -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs text-slate-500 text-center">
+            <div class="p-4 border border-slate-800 rounded-lg">
+                <i class="fab fa-github mb-2 block text-lg"></i>
+                GitHub Raw Supported
+            </div>
+            <div class="p-4 border border-slate-800 rounded-lg">
+                <i class="fas fa-paste mb-2 block text-lg"></i>
+                Pastebin Raw Supported
+            </div>
+            <div class="p-4 border border-slate-800 rounded-lg">
+                <i class="fas fa-shield-alt mb-2 block text-lg"></i>
+                Standard HttpGet Format
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="toast fixed bottom-8 transform translate-y-20 opacity-0 bg-green-600 text-white px-6 py-3 rounded-full shadow-xl flex items-center gap-3">
+        <i class="fas fa-check-circle"></i>
+        <span>Copied to clipboard!</span>
+    </div>
+
+    <script>
+        const input = document.getElementById('url-input');
+        const container = document.getElementById('result-container');
+        const output = document.getElementById('output-text');
+        const toast = document.getElementById('toast');
+
+        function generateLoadstring() {
+            let url = input.value.trim();
+            
+            if (!url) {
+                showToast("Please enter a URL first", "red");
+                return;
+            }
+
+            // Simple cleaning: ensure it's the raw link for common services
+            if (url.includes("github.com") && !url.includes("raw.githubusercontent")) {
+                // Heuristic to suggest raw if they paste the normal repo link
+                console.warn("User might be using a non-raw GitHub link.");
+            }
+            if (url.includes("pastebin.com") && !url.includes("/raw/")) {
+                url = url.replace("pastebin.com/", "pastebin.com/raw/");
+            }
+
+            const loadstring = `loadstring(game:HttpGet("${url}",true))()`;
+            
+            output.textContent = loadstring;
+            container.classList.remove('hidden');
+            
+            // Auto scroll to result on mobile
+            container.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+
+        function copyToClipboard() {
+            const text = output.textContent;
+            
+            // Use dummy textarea for clipboard copy (environment compatible)
+            const textArea = document.createElement("textarea");
+            textArea.value = text;
+            document.body.appendChild(textArea);
+            textArea.select();
+            try {
+                document.execCommand('copy');
+                showToast("Copied to clipboard!", "green");
+            } catch (err) {
+                showToast("Failed to copy", "red");
+            }
+            document.body.removeChild(textArea);
+        }
+
+        function showToast(message, color) {
+            toast.querySelector('span').textContent = message;
+            toast.style.backgroundColor = color === 'red' ? '#dc2626' : '#16a34a';
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            
+            setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3000);
+        }
+
+        // Allow 'Enter' key to trigger generation
+        input.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') generateLoadstring();
+        });
+    </script>
+</body>
+</html>
